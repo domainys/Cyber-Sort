@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CyberSort - Local File Sorter</title>
+
+    <style>
+      /* ==========================================================================
+       1. CORE RESETS & CSS VARIABLES
+       ========================================================================== */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg-dark: #0a0d14;
+        --card-bg: rgba(18, 24, 38, 0.65);
+        --card-border: rgba(255, 255, 255, 0.12);
+        --brand-cyan: #06b6d4;
+        --brand-blue: #2563eb;
+        --brand-glow: #00f0ff;
+        --text-main: #f1f5f9;
+        --text-muted: #cbd5e1;
+        --text-dark: #94a3b8;
+        --success: #34d399;
+        --warning: #fbbf24;
+        --error: #f87171;
+      }
+
+      body {
+        background-color: var(--bg-dark);
+        color: var(--text-main);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        font-weight: 500;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Custom Selection & Scrollbars */
+      ::selection {
+        background: var(--brand-cyan);
+        color: #fff;
+      }
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: rgba(10, 13, 20, 0.6);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 3px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(0, 240, 255, 0.5);
+      }
+
+      /* Non-selectable UI helper */
+      .no-select {
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: default;
+      }
+
+      /* ==========================================================================
+       2. GLASSMORPHIC & EFFECTS
+       ========================================================================== */
+      .glass-panel {
+        background: var(--card-bg);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid var(--card-border);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        border-radius: 1rem;
+      }
+
+      .glass-button {
+        background: linear-gradient(
+          135deg,
+          rgba(37, 99, 235, 0.25),
+          rgba(6, 182, 212, 0.25)
+        );
+        border: 1px solid rgba(0, 240, 255, 0.4);
+        box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .glass-button:hover {
+        background: linear-gradient(
+          135deg,
+          rgba(37, 99, 235, 0.45),
+          rgba(6, 182, 212, 0.45)
+        );
+        border-color: rgba(0, 240, 255, 0.7);
+        box-shadow: 0 0 25px rgba(0, 240, 255, 0.4);
+        transform: translateY(-1px);
+      }
+
+      .glass-button:active {
+        transform: translateY(1px);
+      }
+
+      /* ==========================================================================
+       3. LAYOUT & HEADER
+       ========================================================================== */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        border-radius: 0 !important;
+        border-left: none;
+        border-right: none;
+        border-top: none;
+        padding: 1rem 1.5rem;
+      }
+
+      .header-content {
+        max-width: 80rem;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+
+      @media (min-width: 640px) {
+        .header-content {
+          flex-direction: row;
+        }
+      }
+
+      .brand-group {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      /* Interactive Logo Button */
+      .brand-icon-btn {
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 0.75rem;
+        background: linear-gradient(to top right, #2563eb, #22d3ee);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: 1.25rem;
+        box-shadow: 0 10px 15px -3px rgba(6, 182, 212, 0.3);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        outline: none;
+        user-select: none;
+      }
+
+      .brand-icon-btn:hover {
+        transform: scale(1.08) rotate(-4deg);
+        box-shadow: 0 0 20px rgba(0, 240, 255, 0.6);
+        border-color: rgba(0, 240, 255, 0.8);
+      }
+
+      .brand-icon-btn:active {
+        transform: scale(0.95);
+      }
+
+      .title-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: #fff;
+        letter-spacing: -0.01em;
+      }
+
+      .badge {
+        font-size: 0.75rem;
+        padding: 0.15rem 0.55rem;
+        border-radius: 9999px;
+        font-weight: 700;
+        user-select: none;
+        cursor: default;
+      }
+      .badge-cyan {
+        background: rgba(6, 182, 212, 0.15);
+        color: #22d3ee;
+        border: 1px solid rgba(6, 182, 212, 0.4);
+      }
+      .badge-blue {
+        background: rgba(37, 99, 235, 0.15);
+        color: #60a5fa;
+        border: 1px solid rgba(37, 99, 235, 0.4);
+      }
+
+      .subtitle {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 0.75rem;
+      }
+
+      .status-pill {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        background: rgba(15, 23, 42, 0.7);
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.5rem;
+        border: 1px solid var(--card-border);
+        font-weight: 600;
+        user-select: none;
+        cursor: default;
+      }
+
+      .pulse-dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 9999px;
+        background: #34d399;
+        box-shadow: 0 0 8px #34d399;
+      }
+
+      .btn-reset-rules {
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.5rem;
+        background: rgba(239, 68, 68, 0.15);
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        color: #f87171;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        transition: background 0.2s;
+        user-select: none;
+      }
+      .btn-reset-rules:hover {
+        background: rgba(239, 68, 68, 0.25);
+      }
+
+      /* ==========================================================================
+       4. MAIN GRID & CARDS
+       ========================================================================== */
+      main {
+        flex: 1;
+        max-width: 80rem;
+        width: 100%;
+        margin: 0 auto;
+        padding: 1.5rem;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+
+      @media (min-width: 1024px) {
+        main {
+          grid-template-columns: repeat(12, 1fr);
+        }
+        .col-left {
+          grid-column: span 7 / span 7;
+        }
+        .col-right {
+          grid-column: span 5 / span 5;
+        }
+      }
+
+      .section-column {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+
+      .card-padding {
+        padding: 1.5rem;
+        position: relative;
+        overflow: hidden;
+      }
+
+      /* Background Ambient Blurs */
+      .blur-glow-1 {
+        position: absolute;
+        right: -2.5rem;
+        bottom: -2.5rem;
+        width: 10rem;
+        height: 10rem;
+        background: rgba(6, 182, 212, 0.15);
+        border-radius: 9999px;
+        filter: blur(40px);
+        pointer-events: none;
+      }
+      .blur-glow-2 {
+        position: absolute;
+        left: -2.5rem;
+        top: -2.5rem;
+        width: 10rem;
+        height: 10rem;
+        background: rgba(37, 99, 235, 0.15);
+        border-radius: 9999px;
+        filter: blur(40px);
+        pointer-events: none;
+      }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1rem;
+      }
+      .card-title {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        letter-spacing: -0.01em;
+      }
+
+      .idle-badge {
+        font-size: 0.75rem;
+        padding: 0.25rem 0.625rem;
+        border-radius: 0.375rem;
+        background: #1e293b;
+        color: var(--text-muted);
+        border: 1px solid var(--card-border);
+        font-weight: 700;
+        user-select: none;
+        cursor: default;
+      }
+
+      .card-desc {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        margin-bottom: 1.5rem;
+        line-height: 1.5;
+        font-weight: 500;
+      }
+
+      /* Configuration Toggles */
+      .toggle-box {
+        background: rgba(15, 23, 42, 0.6);
+        padding: 1rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--card-border);
+        margin-bottom: 1.5rem;
+        user-select: none;
+      }
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .toggle-label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: #f1f5f9;
+        cursor: default;
+      }
+
+      .switch {
+        position: relative;
+        display: inline-block;
+        width: 2.25rem;
+        height: 1.25rem;
+      }
+      .switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+      }
+      .slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #334155;
+        transition: 0.3s;
+        border-radius: 9999px;
+      }
+      .slider:before {
+        position: absolute;
+        content: "";
+        height: 1rem;
+        width: 1rem;
+        left: 2px;
+        bottom: 2px;
+        background-color: white;
+        transition: 0.3s;
+        border-radius: 50%;
+      }
+      input:checked + .slider {
+        background-color: var(--brand-cyan);
+      }
+      input:checked + .slider:before {
+        transform: translateX(1rem);
+      }
+
+      /* Main Big Action Button */
+      .btn-main-action {
+        width: 100%;
+        padding: 1rem 1.5rem;
+        border-radius: 0.75rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        font-size: 1rem;
+        font-weight: 700;
+        user-select: none;
+      }
+
+      /* ==========================================================================
+       5. COUNTERS & LOGS
+       ========================================================================== */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.75rem;
+        user-select: none;
+      }
+      @media (min-width: 640px) {
+        .stats-grid {
+          grid-template-columns: repeat(4, 1fr);
+        }
+      }
+
+      .stat-card {
+        background: var(--card-bg);
+        padding: 0.875rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--card-border);
+        cursor: default;
+      }
+      .stat-title {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        margin-bottom: 0.25rem;
+        font-weight: 600;
+      }
+      .stat-value {
+        font-size: 1.35rem;
+        font-weight: 800;
+        font-family: monospace;
+        color: #fff;
+      }
+
+      /* Console Terminal */
+      .console-card {
+        min-height: 350px;
+        display: flex;
+        flex-direction: column;
+        padding: 1.25rem;
+      }
+      .console-top {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+      }
+      @media (min-width: 640px) {
+        .console-top {
+          flex-direction: row;
+          align-items: center;
+        }
+      }
+
+      .filter-pills {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        background: rgba(15, 23, 42, 0.8);
+        padding: 0.25rem;
+        border-radius: 0.5rem;
+        font-size: 0.75rem;
+        border: 1px solid var(--card-border);
+        user-select: none;
+      }
+
+      .log-filter-btn {
+        padding: 0.25rem 0.625rem;
+        border-radius: 0.375rem;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: all 0.2s;
+        font-weight: 600;
+      }
+      .log-filter-btn.active {
+        background: rgba(6, 182, 212, 0.25);
+        color: #67e8f9;
+        font-weight: 700;
+      }
+
+      .btn-clear-log {
+        background: transparent;
+        border: none;
+        color: var(--text-dark);
+        cursor: pointer;
+        padding: 0.25rem 0.5rem;
+        border-left: 1px solid var(--card-border);
+        font-weight: 700;
+      }
+      .btn-clear-log:hover {
+        color: var(--text-muted);
+      }
+
+      .progress-track {
+        width: 100%;
+        background: #0f172a;
+        height: 0.375rem;
+        border-radius: 9999px;
+        overflow: hidden;
+        border: 1px solid var(--card-border);
+        margin-bottom: 0.75rem;
+      }
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(to right, #3b82f6, #22d3ee);
+        width: 0%;
+        transition: width 0.3s ease;
+      }
+
+      .terminal-window {
+        flex: 1;
+        background: rgba(2, 6, 23, 0.85);
+        border-radius: 0.75rem;
+        padding: 0.875rem;
+        font-family: monospace;
+        font-size: 0.75rem;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+        border: 1px solid var(--card-border);
+        max-height: 360px;
+        font-weight: 600;
+      }
+
+      .log-entry {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        font-weight: 600;
+      }
+      .log-time {
+        margin-left: auto;
+        font-size: 0.625rem;
+        color: #64748b;
+        font-weight: 600;
+        user-select: none;
+        cursor: default;
+      }
+
+      /* ==========================================================================
+       6. FORM & EXTENSION MANAGER
+       ========================================================================== */
+      .form-box {
+        background: rgba(15, 23, 42, 0.7);
+        padding: 1rem;
+        border-radius: 0.75rem;
+        border: 1px solid var(--card-border);
+        margin-bottom: 1.5rem;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+      }
+      @media (min-width: 640px) {
+        .form-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      .input-group label {
+        display: block;
+        font-size: 0.6875rem;
+        color: var(--text-muted);
+        margin-bottom: 0.25rem;
+        font-weight: 600;
+        user-select: none;
+      }
+      .input-group input {
+        width: 100%;
+        background: #020617;
+        border: 1px solid var(--card-border);
+        border-radius: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.75rem;
+        color: #fff;
+        outline: none;
+        transition: border-color 0.2s;
+        font-weight: 600;
+      }
+      .input-group input:focus {
+        border-color: rgba(6, 182, 212, 0.6);
+      }
+
+      .btn-save-rule {
+        width: 100%;
+        padding: 0.5rem;
+        background: rgba(6, 182, 212, 0.15);
+        border: 1px solid rgba(6, 182, 212, 0.4);
+        color: #67e8f9;
+        border-radius: 0.5rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s;
+        user-select: none;
+      }
+      .btn-save-rule:hover {
+        background: rgba(6, 182, 212, 0.25);
+      }
+
+      .search-box {
+        position: relative;
+        margin-bottom: 0.75rem;
+      }
+      .search-box input {
+        width: 100%;
+        background: rgba(2, 6, 23, 0.8);
+        border: 1px solid var(--card-border);
+        border-radius: 0.5rem;
+        padding: 0.375rem 0.75rem;
+        font-size: 0.75rem;
+        color: #fff;
+        outline: none;
+        font-weight: 600;
+      }
+
+      .rules-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        max-height: 500px;
+        overflow-y: auto;
+      }
+
+      .rule-chip {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid var(--card-border);
+        padding: 0.375rem 0.625rem;
+        border-radius: 0.5rem;
+        font-size: 0.75rem;
+        transition: all 0.2s;
+        font-weight: 600;
+        user-select: none;
+        cursor: default;
+      }
+      .rule-chip:hover {
+        border-color: rgba(6, 182, 212, 0.5);
+        background: #1e293b;
+      }
+      .chip-ext {
+        font-family: monospace;
+        color: var(--brand-cyan);
+        font-weight: 700;
+      }
+      .chip-folder {
+        color: #f1f5f9;
+        font-weight: 700;
+      }
+      .delete-rule-btn {
+        background: none;
+        border: none;
+        color: var(--text-dark);
+        cursor: pointer;
+        margin-left: 0.25rem;
+        font-size: 0.875rem;
+        line-height: 1;
+        font-weight: 700;
+      }
+      .delete-rule-btn:hover {
+        color: #f87171;
+      }
+
+      /* ==========================================================================
+       7. TOAST NOTIFICATIONS
+       ========================================================================== */
+      #toast {
+        position: fixed;
+        bottom: 1.5rem;
+        right: 1.5rem;
+        z-index: 50;
+        transform: translateY(5rem);
+        opacity: 0;
+        transition: all 0.3s ease;
+        pointer-events: none;
+        background: #0f172a;
+        border: 1px solid rgba(6, 182, 212, 0.5);
+        color: #fff;
+        padding: 0.75rem 1rem;
+        border-radius: 0.75rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        user-select: none;
+      }
+      #toast.show {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Header Bar -->
+    <header class="glass-panel">
+      <div class="header-content">
+        <div class="brand-group">
+          <!-- Interactive Logo Button that Refreshes the Page -->
+          <button
+            id="logoRefreshBtn"
+            class="brand-icon-btn"
+            title="Click to refresh CyberSort app"
+          >
+            📂
+          </button>
+          <div>
+            <div class="title-row">
+              CyberSort
+              <span class="badge badge-cyan" title="CyberSort Version 2.0"
+                >v2.0</span
+              >
+              <span class="badge badge-blue" title="Developed by Domainys"
+                >by Domainys</span
+              >
+            </div>
+            <div class="subtitle no-select">
+              Standalone Offline File Organizer
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions / Info -->
+        <div class="header-actions">
+          <div
+            class="status-pill"
+            title="Native browser File System Access API is active and ready"
+          >
+            <span class="pulse-dot"></span>
+            <span>File System Access API Ready</span>
+          </div>
+          <button
+            id="resetRulesBtn"
+            title="Reset all custom mappings back to system defaults"
+            class="btn-reset-rules"
+          >
+            ↺ Reset Rules
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main>
+      <!-- LEFT COLUMN: Sorting Control & Live Console -->
+      <section class="section-column col-left">
+        <!-- Action Card -->
+        <div class="glass-panel card-padding">
+          <div class="blur-glow-1"></div>
+          <div class="blur-glow-2"></div>
+
+          <div class="card-header">
+            <h2 class="card-title no-select">⚡ File Organizer Dashboard</h2>
+            <span
+              id="statusBadge"
+              class="idle-badge"
+              title="Current engine operating state"
+              >Idle</span
+            >
+          </div>
+
+          <p class="card-desc">
+            Choose a target directory on your machine. CyberSort will parse its
+            contents and move recognized files into categorical subfolders
+            instantly without uploading anything.
+          </p>
+
+          <!-- Configuration Toggles -->
+          <div
+            class="toggle-box"
+            title="If enabled, files without specific extension mappings will be automatically moved into an 'OTHERS' subfolder"
+          >
+            <div class="toggle-row">
+              <div class="toggle-label">
+                <span>📦 Sort Unmapped Files to "OTHERS"</span>
+              </div>
+              <label class="switch" title="Toggle unmapped file handling">
+                <input type="checkbox" id="handleOthersToggle" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Start Trigger Button -->
+          <button
+            id="selectFolderBtn"
+            class="glass-button btn-main-action"
+            title="Open directory picker and begin organizing files"
+          >
+            📁 Select Folder & Start Sorting
+          </button>
+        </div>
+
+        <!-- Live Analytics Counters -->
+        <div class="stats-grid">
+          <div
+            class="stat-card"
+            title="Total loose files identified in the selected folder"
+          >
+            <div class="stat-title">Total Scanned</div>
+            <div id="counterTotal" class="stat-value">0</div>
+          </div>
+          <div
+            class="stat-card"
+            title="Files successfully categorized and moved into subfolders"
+          >
+            <div class="stat-title" style="color: #34d399">Moved</div>
+            <div id="counterMoved" class="stat-value" style="color: #34d399">
+              0
+            </div>
+          </div>
+          <div
+            class="stat-card"
+            title="Files left in root because their extension had no active mapping rule"
+          >
+            <div class="stat-title" style="color: #fbbf24">Skipped</div>
+            <div id="counterSkipped" class="stat-value" style="color: #fbbf24">
+              0
+            </div>
+          </div>
+          <div
+            class="stat-card"
+            title="Files that encountered permission or read/write issues"
+          >
+            <div class="stat-title" style="color: #f87171">Errors</div>
+            <div id="counterErrors" class="stat-value" style="color: #f87171">
+              0
+            </div>
+          </div>
+        </div>
+
+        <!-- Realtime Activity Log Card -->
+        <div class="glass-panel console-card">
+          <div class="console-top">
+            <h3 class="card-title no-select" style="font-size: 0.875rem">
+              💻 Execution Log
+            </h3>
+
+            <!-- Filter Pills -->
+            <div class="filter-pills">
+              <button
+                class="log-filter-btn active"
+                data-filter="all"
+                title="Display all log messages"
+              >
+                All
+              </button>
+              <button
+                class="log-filter-btn"
+                data-filter="success"
+                title="Display only successfully moved files"
+              >
+                Moved
+              </button>
+              <button
+                class="log-filter-btn"
+                data-filter="warning"
+                title="Display only skipped files"
+              >
+                Skipped
+              </button>
+              <button
+                class="log-filter-btn"
+                data-filter="error"
+                title="Display error logs"
+              >
+                Errors
+              </button>
+              <button
+                id="clearLogBtn"
+                class="btn-clear-log"
+                title="Clear log output console"
+              >
+                🗑️
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="progress-track" title="Overall execution progress">
+            <div id="progressBar" class="progress-fill"></div>
+          </div>
+
+          <!-- Terminal Output Window -->
+          <div id="logContainer" class="terminal-window">
+            <div
+              style="color: #94a3b8; font-style: italic; font-weight: 500"
+              class="no-select"
+            >
+              Ready for input. Choose a directory to begin...
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Permanent Custom Extension Manager -->
+      <section class="section-column col-right">
+        <div class="glass-panel card-padding" style="height: 100%">
+          <div class="card-header">
+            <h2 class="card-title no-select">🎛️ Extension Rules</h2>
+            <span
+              id="ruleCountBadge"
+              class="badge badge-cyan"
+              style="font-family: monospace"
+              title="Total registered file mapping rules"
+            >
+              0 Rules
+            </span>
+          </div>
+
+          <!-- Add New Rule Form -->
+          <form id="addRuleForm" class="form-box">
+            <div
+              style="
+                font-size: 0.75rem;
+                font-weight: 700;
+                margin-bottom: 0.75rem;
+                color: #f1f5f9;
+              "
+              class="no-select"
+            >
+              ➕ Add or Override Extension Rule
+            </div>
+
+            <div class="form-grid">
+              <div class="input-group">
+                <label>Extension</label>
+                <input
+                  type="text"
+                  id="newExtInput"
+                  placeholder=".psd, .iso, zip"
+                  required
+                />
+              </div>
+              <div class="input-group">
+                <label>Target Subfolder</label>
+                <input
+                  type="text"
+                  id="newFolderInput"
+                  placeholder="PHOTOS, ARCHIVES..."
+                  required
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="btn-save-rule"
+              title="Save rule mapping to local browser memory"
+            >
+              ✓ Save Mapping Rule
+            </button>
+          </form>
+
+          <!-- Search / Filter Rules -->
+          <div class="search-box">
+            <input
+              type="text"
+              id="searchRulesInput"
+              placeholder="Search extensions or folder names..."
+            />
+          </div>
+
+          <!-- Mappings Active List -->
+          <div id="rulesList" class="rules-grid">
+            <!-- Dynamic Badges Inserted Here -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Notification Toast -->
+    <div id="toast">
+      <span id="toastIcon">ℹ️</span>
+      <span id="toastMsg">Notification message</span>
+    </div>
+
+    <script>
+      // --- DEFAULT EXTENSION MAPPING PRESETS ---
+      const DEFAULT_ORDER = {
+        // Documents
+        ".pdf": "PDFs",
+        ".txt": "TESTs",
+        ".docx": "DOCs",
+        ".doc": "DOCs",
+        ".pptx": "SLIDEs",
+        ".xlsx": "SHEETs",
+        ".csv": "SHEETs",
+        // Images
+        ".png": "IMAGEs",
+        ".ico": "IMAGEs",
+        ".jpg": "IMAGEs",
+        ".jpeg": "IMAGEs",
+        ".webp": "IMAGEs",
+        ".gif": "IMAGEs",
+        ".svg": "IMAGEs",
+        // Audio & Video
+        ".mp4": "VEDIOs",
+        ".mkv": "VEDIOs",
+        ".mov": "VEDIOs",
+        ".mp3": "AUDIOs",
+        ".wav": "AUDIOs",
+        // Apps & Archives
+        ".exe": "APPs",
+        ".msi": "APPs",
+        ".jar": "MODs",
+        ".zip": "ARCHIVEs",
+        ".rar": "ARCHIVEs",
+        ".7z": "ARCHIVEs",
+        // Code
+        ".js": "CODE",
+        ".html": "CODE",
+        ".css": "CODE",
+        ".py": "CODE",
+        ".json": "CODE",
+      };
+
+      // State
+      let activeRules = {};
+      let activeFilter = "all";
+      let isProcessing = false;
+
+      // DOM References
+      const logoRefreshBtn = document.getElementById("logoRefreshBtn");
+      const selectFolderBtn = document.getElementById("selectFolderBtn");
+      const logContainer = document.getElementById("logContainer");
+      const rulesList = document.getElementById("rulesList");
+      const addRuleForm = document.getElementById("addRuleForm");
+      const newExtInput = document.getElementById("newExtInput");
+      const newFolderInput = document.getElementById("newFolderInput");
+      const searchRulesInput = document.getElementById("searchRulesInput");
+      const resetRulesBtn = document.getElementById("resetRulesBtn");
+      const handleOthersToggle = document.getElementById("handleOthersToggle");
+      const clearLogBtn = document.getElementById("clearLogBtn");
+      const progressBar = document.getElementById("progressBar");
+      const statusBadge = document.getElementById("statusBadge");
+
+      // Counter Elements
+      const counterTotal = document.getElementById("counterTotal");
+      const counterMoved = document.getElementById("counterMoved");
+      const counterSkipped = document.getElementById("counterSkipped");
+      const counterErrors = document.getElementById("counterErrors");
+      const ruleCountBadge = document.getElementById("ruleCountBadge");
+
+      // Toast element
+      const toast = document.getElementById("toast");
+      const toastMsg = document.getElementById("toastMsg");
+      const toastIcon = document.getElementById("toastIcon");
+
+      // --- INITIALIZATION ---
+      function init() {
+        loadRules();
+        renderRules();
+        setupEventListeners();
+      }
+
+      // --- LOCALSTORAGE & RULE MANAGEMENT ---
+      function loadRules() {
+        const saved = localStorage.getItem("cybersort_rules");
+        if (saved) {
+          try {
+            activeRules = JSON.parse(saved);
+          } catch (e) {
+            activeRules = { ...DEFAULT_ORDER };
+          }
+        } else {
+          activeRules = { ...DEFAULT_ORDER };
+        }
+      }
+
+      function saveRules() {
+        localStorage.setItem("cybersort_rules", JSON.stringify(activeRules));
+        renderRules();
+      }
+
+      function renderRules(searchTerm = "") {
+        rulesList.innerHTML = "";
+        const term = searchTerm.toLowerCase().trim();
+        const keys = Object.keys(activeRules).sort();
+        let matchCount = 0;
+
+        keys.forEach((ext) => {
+          const folder = activeRules[ext];
+          if (
+            term &&
+            !ext.toLowerCase().includes(term) &&
+            !folder.toLowerCase().includes(term)
+          ) {
+            return;
+          }
+
+          matchCount++;
+          const badge = document.createElement("div");
+          badge.className = "rule-chip";
+          badge.title = `Files ending in ${ext} will be moved into the '${folder}' subfolder`;
+          badge.innerHTML = `
+          <span class="chip-ext">${ext}</span>
+          <span style="color: #64748b; font-weight: 700;">➔</span>
+          <span class="chip-folder">${folder}</span>
+          <button title="Remove ${ext} rule" data-ext="${ext}" class="delete-rule-btn">&times;</button>
+        `;
+          rulesList.appendChild(badge);
+        });
+
+        if (matchCount === 0) {
+          rulesList.innerHTML = `<div style="color: #94a3b8; font-size: 0.75rem; font-style: italic; font-weight: 500; width: 100%; text-align: center; padding: 1rem 0;" class="no-select">No matching rules found</div>`;
+        }
+
+        ruleCountBadge.textContent = `${Object.keys(activeRules).length} Rules`;
+      }
+
+      // --- EVENT LISTENERS ---
+      function setupEventListeners() {
+        // Logo Refresh Event
+        logoRefreshBtn.addEventListener("click", () => {
+          window.location.reload();
+        });
+
+        addRuleForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          let ext = newExtInput.value.trim().toLowerCase();
+          let folder = newFolderInput.value.trim().toUpperCase();
+
+          if (!ext.startsWith(".")) {
+            ext = "." + ext;
+          }
+
+          activeRules[ext] = folder;
+          saveRules();
+
+          newExtInput.value = "";
+          newFolderInput.value = "";
+          showToast(`Rule for ${ext} saved successfully!`, "success");
+        });
+
+        rulesList.addEventListener("click", (e) => {
+          const btn = e.target.closest(".delete-rule-btn");
+          if (btn) {
+            const ext = btn.getAttribute("data-ext");
+            delete activeRules[ext];
+            saveRules();
+            showToast(`Removed rule for ${ext}`, "info");
+          }
+        });
+
+        searchRulesInput.addEventListener("input", (e) => {
+          renderRules(e.target.value);
+        });
+
+        resetRulesBtn.addEventListener("click", () => {
+          if (confirm("Reset all rules back to original default settings?")) {
+            activeRules = { ...DEFAULT_ORDER };
+            saveRules();
+            showToast("Reset all rules to default", "info");
+          }
+        });
+
+        document.querySelectorAll(".log-filter-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document
+              .querySelectorAll(".log-filter-btn")
+              .forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            activeFilter = btn.getAttribute("data-filter");
+            applyLogFilter();
+          });
+        });
+
+        clearLogBtn.addEventListener("click", () => {
+          logContainer.innerHTML =
+            '<div style="color: #94a3b8; font-style: italic; font-weight: 500;" class="no-select">Console cleared.</div>';
+        });
+
+        selectFolderBtn.addEventListener("click", startSortingProcess);
+      }
+
+      // --- LOGGING SYSTEM ---
+      function appendLog(message, type = "info") {
+        const entry = document.createElement("div");
+        entry.className = "log-entry";
+        entry.setAttribute("data-type", type);
+
+        let symbol = "▸";
+        let color = "#cbd5e1";
+
+        if (type === "success") {
+          symbol = "✓";
+          color = "#34d399";
+        } else if (type === "warning") {
+          symbol = "⚠";
+          color = "#fbbf24";
+        } else if (type === "error") {
+          symbol = "✕";
+          color = "#f87171";
+        }
+
+        entry.innerHTML = `
+        <span style="color: ${color}; font-weight: 800;" class="no-select">${symbol}</span>
+        <span style="color: ${color}; flex: 1; word-break: break-all; font-weight: 600;">${message}</span>
+        <span class="log-time" title="Timestamp">${new Date().toLocaleTimeString()}</span>
+      `;
+
+        logContainer.appendChild(entry);
+        applyLogFilterToEntry(entry);
+        logContainer.scrollTop = logContainer.scrollHeight;
+      }
+
+      function applyLogFilter() {
+        const entries = logContainer.querySelectorAll(".log-entry");
+        entries.forEach((entry) => applyLogFilterToEntry(entry));
+      }
+
+      function applyLogFilterToEntry(entry) {
+        const type = entry.getAttribute("data-type");
+        if (activeFilter === "all" || activeFilter === type) {
+          entry.style.display = "flex";
+        } else {
+          entry.style.display = "none";
+        }
+      }
+
+      function showToast(msg, type = "info") {
+        toastMsg.textContent = msg;
+        toastIcon.textContent =
+          type === "success" ? "✓" : type === "error" ? "✕" : "ℹ️";
+
+        toast.classList.add("show");
+        setTimeout(() => {
+          toast.classList.remove("show");
+        }, 3000);
+      }
+
+      // --- MAIN SORTING ENGINE ---
+      async function startSortingProcess() {
+        if (isProcessing) return;
+
+        if (!("showDirectoryPicker" in window)) {
+          alert(
+            "Your browser does not support the File System Access API. Please use Chrome, Edge, or Opera."
+          );
+          return;
+        }
+
+        try {
+          const dirHandle = await window.showDirectoryPicker({
+            mode: "readwrite",
+          });
+
+          isProcessing = true;
+          selectFolderBtn.disabled = true;
+          selectFolderBtn.style.opacity = "0.5";
+          selectFolderBtn.style.cursor = "not-allowed";
+          statusBadge.textContent = "Processing...";
+          statusBadge.style.background = "rgba(6, 182, 212, 0.2)";
+          statusBadge.style.color = "#67e8f9";
+
+          logContainer.innerHTML = "";
+          appendLog(`Opened directory: <b>${dirHandle.name}</b>`, "info");
+
+          let stats = { total: 0, moved: 0, skipped: 0, errors: 0 };
+          updateCounters(stats);
+          progressBar.style.width = "0%";
+
+          const sortOthers = handleOthersToggle.checked;
+          const fileEntries = [];
+
+          for await (const entry of dirHandle.values()) {
+            if (entry.kind === "file") {
+              fileEntries.push(entry);
+            }
+          }
+
+          stats.total = fileEntries.length;
+          updateCounters(stats);
+
+          if (stats.total === 0) {
+            appendLog(
+              "No loose files found in the root directory to sort.",
+              "warning"
+            );
+            finishSorting(stats);
+            return;
+          }
+
+          let processedCount = 0;
+
+          for (const fileHandle of fileEntries) {
+            try {
+              const file = await fileHandle.getFile();
+              const fileName = file.name;
+
+              const lastDotIndex = fileName.lastIndexOf(".");
+              let ext =
+                lastDotIndex !== -1
+                  ? fileName.substring(lastDotIndex).toLowerCase()
+                  : "";
+
+              let targetFolder = activeRules[ext];
+
+              if (!targetFolder && sortOthers) {
+                targetFolder = "OTHERS";
+              }
+
+              if (targetFolder) {
+                const subDirHandle = await dirHandle.getDirectoryHandle(
+                  targetFolder,
+                  { create: true }
+                );
+                const newFileHandle = await subDirHandle.getFileHandle(
+                  fileName,
+                  { create: true }
+                );
+                const writable = await newFileHandle.createWritable();
+
+                const arrayBuffer = await file.arrayBuffer();
+                await writable.write(arrayBuffer);
+                await writable.close();
+
+                await dirHandle.removeEntry(fileName);
+
+                stats.moved++;
+                appendLog(
+                  `Moved: <b>${fileName}</b> ➔ [${targetFolder}/]`,
+                  "success"
+                );
+              } else {
+                stats.skipped++;
+                appendLog(
+                  `Skipped: <b>${fileName}</b> (Unmapped extension '${
+                    ext || "None"
+                  }')`,
+                  "warning"
+                );
+              }
+            } catch (err) {
+              stats.errors++;
+              appendLog(
+                `Error processing file ${fileHandle.name}: ${err.message}`,
+                "error"
+              );
+            }
+
+            processedCount++;
+            const progressPercent = Math.round(
+              (processedCount / stats.total) * 100
+            );
+            progressBar.style.width = `${progressPercent}%`;
+            updateCounters(stats);
+          }
+
+          finishSorting(stats);
+        } catch (err) {
+          if (err.name === "AbortError") {
+            appendLog("Folder selection cancelled by user.", "warning");
+          } else {
+            appendLog(`Fatal Error: ${err.message}`, "error");
+          }
+          resetUIAfterSorting();
+        }
+      }
+
+      function updateCounters(stats) {
+        counterTotal.textContent = stats.total;
+        counterMoved.textContent = stats.moved;
+        counterSkipped.textContent = stats.skipped;
+        counterErrors.textContent = stats.errors;
+      }
+
+      function finishSorting(stats) {
+        appendLog(
+          `<b>Sorting Complete!</b> Processed ${stats.total} files (${stats.moved} moved, ${stats.skipped} skipped, ${stats.errors} errors).`,
+          "info"
+        );
+        showToast("Sorting complete!", "success");
+        resetUIAfterSorting();
+      }
+
+      function resetUIAfterSorting() {
+        isProcessing = false;
+        selectFolderBtn.disabled = false;
+        selectFolderBtn.style.opacity = "1";
+        selectFolderBtn.style.cursor = "pointer";
+        statusBadge.textContent = "Idle";
+        statusBadge.style.background = "#1e293b";
+        statusBadge.style.color = "var(--text-muted)";
+      }
+
+      window.onload = init;
+    </script>
+  </body>
+</html>
